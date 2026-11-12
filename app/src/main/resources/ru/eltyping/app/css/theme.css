@@ -2,17 +2,41 @@
 .root {
     -et-background: #ffffff;
     -et-text: #1a1a1a;
+    -et-muted: #4d4d4d;
     -et-focus: #0050c8;
+    -et-ok: #1b6e20;
+    -et-error: #b00020;
     -fx-font-size: 1.5em;
 }
 
 .root-pane {
     -fx-background-color: -et-background;
     -fx-padding: 1em;
+    -fx-spacing: 0.8em;
 }
 
 .label {
     -fx-text-fill: -et-text;
+}
+
+.task {
+    -fx-font-size: 2.4em;
+    -fx-font-family: "Monospaced";
+    -fx-padding: 0.2em 0.4em;
+}
+
+.hint {
+    -fx-text-fill: -et-muted;
+    -fx-font-size: 0.9em;
+}
+
+/* Смысл передаётся значком ✓ / ✗ и словами, цвет только дополняет */
+.status-ok {
+    -fx-text-fill: -et-ok;
+}
+
+.status-error {
+    -fx-text-fill: -et-error;
 }
 
 /* Фокус всегда виден рамкой, а не только цветом текста */

@@ -1,16 +1,17 @@
 package ru.eltyping.app;
 
+import java.util.Locale;
 import java.util.ResourceBundle;
 
 import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.scene.Scene;
-import javafx.scene.control.Label;
-import javafx.scene.input.KeyCode;
-import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
+import ru.eltyping.app.screen.ExerciseScreen;
+import ru.eltyping.app.speech.Announcer;
+import ru.eltyping.app.speech.ConsoleAnnouncer;
 
-/** Пустое окно для проверки сборки: заголовок, фокус на тексте, выход по Esc. */
+/** Прототип этапа 0: одно окно с упражнением. */
 public class ElTypingApp extends Application {
 
     public static void main(String[] args) {
@@ -19,26 +20,20 @@ public class ElTypingApp extends Application {
 
     @Override
     public void start(Stage stage) {
-        ResourceBundle text = ResourceBundle.getBundle("ru.eltyping.app.i18n.messages");
+        ResourceBundle text = ResourceBundle.getBundle("ru.eltyping.app.i18n.messages", Locale.forLanguageTag("ru"));
 
-        Label welcome = new Label(text.getString("welcome"));
-        welcome.setFocusTraversable(true);
-        welcome.setAccessibleText(text.getString("welcome"));
+        // Пока речь печатается в консоль; на этапе 0 сюда подключим SpeechService напарника
+        Announcer announcer = new ConsoleAnnouncer();
 
-        VBox root = new VBox(welcome);
-        root.getStyleClass().add("root-pane");
+        ExerciseScreen screen = new ExerciseScreen(text, announcer, text.getString("prototype.task"), Platform::exit);
 
-        Scene scene = new Scene(root, 800, 500);
+        Scene scene = new Scene(screen.root(), 900, 560);
         scene.getStylesheets().add(getClass().getResource("css/theme.css").toExternalForm());
-        scene.setOnKeyPressed(e -> {
-            if (e.getCode() == KeyCode.ESCAPE) {
-                Platform.exit();
-            }
-        });
+        screen.install(scene);
 
         stage.setTitle(text.getString("app.title"));
         stage.setScene(scene);
         stage.show();
-        welcome.requestFocus();
+        screen.start();
     }
 }
