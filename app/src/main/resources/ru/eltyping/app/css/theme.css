@@ -1,0 +1,22 @@
+/* Цвета и размеры — только через переменные: из них потом собираются темы для слабовидящих */
+.root {
+    -et-background: #ffffff;
+    -et-text: #1a1a1a;
+    -et-focus: #0050c8;
+    -fx-font-size: 1.5em;
+}
+
+.root-pane {
+    -fx-background-color: -et-background;
+    -fx-padding: 1em;
+}
+
+.label {
+    -fx-text-fill: -et-text;
+}
+
+/* Фокус всегда виден рамкой, а не только цветом текста */
+.label:focused {
+    -fx-border-color: -et-focus;
+    -fx-border-width: 3px;
+}
