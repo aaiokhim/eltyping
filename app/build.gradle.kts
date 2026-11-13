@@ -22,12 +22,27 @@ application {
 }
 
 // Настройки только для запуска из среды разработки: gradlew :app:run
+
 tasks.named<JavaExec>("run") {
     jvmArgs(
         "-Dfile.encoding=UTF-8",
-        // Где искать Tolk.dll и DLL скринридеров
-        "-Djna.library.path=${rootProject.layout.projectDirectory.dir("natives/windows-x64").asFile}",
-        // true — фронт работает на заглушках core, false — на настоящем ядре
         "-Deltyping.stubs=true"
     )
+
+    if (System.getProperty("os.name").startsWith("Windows")) {
+        val nativeDir = project(":core")
+            .file("native/windows-x64")
+
+        jvmArgs(
+            "-Djava.library.path=${nativeDir.absolutePath}",
+            "-Deltyping.tolk=true"
+        )
+
+        environment(
+            "PATH",
+            nativeDir.absolutePath +
+                File.pathSeparator +
+                (System.getenv("PATH") ?: "")
+        )
+    }
 }
