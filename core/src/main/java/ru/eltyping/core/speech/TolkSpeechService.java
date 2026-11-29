@@ -8,8 +8,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-public final class TolkSpeechService implements AutoCloseable {
-
+public final class TolkSpeechService implements SpeechService {
     private final ExecutorService worker =
         Executors.newSingleThreadExecutor(r -> {
             Thread thread = new Thread(r, "tolk-worker");
@@ -39,6 +38,7 @@ public final class TolkSpeechService implements AutoCloseable {
         });
     }
 
+    @Override
     public void speak(String text, boolean interrupt) {
         if (closed.get() || text == null || text.isBlank()) {
             return;
