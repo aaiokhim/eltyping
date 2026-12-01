@@ -1,36 +1,220 @@
-/* Цвета и размеры — только через переменные: из них потом собираются темы для слабовидящих */
+/*
+ * Оформление ElTyping. Цвета и размеры — только через переменные: из них собираются темы
+ * для слабовидящих. Тема и размер текста — классы на корне окна (Navigator.applyAppearance):
+ * theme-normal / theme-contrast, size-normal / size-large / size-huge.
+ * Смысл никогда не передаётся одним цветом: есть значки ✓ ✗ ▲ ▼, слова, скобки и рамки.
+ */
 .root {
     -et-background: #ffffff;
+    -et-surface: #f3f4f6;
     -et-text: #1a1a1a;
     -et-muted: #4d4d4d;
+    -et-done: #6b6b6b;
+    -et-border: #8a8a8a;
     -et-focus: #0050c8;
+    -et-selected: #dce8fb;
     -et-ok: #1b6e20;
     -et-error: #b00020;
-    -fx-font-size: 1.5em;
+    -fx-background-color: -et-background;
+    -fx-font-family: "Segoe UI", "Arial", sans-serif;
 }
 
-.root-pane {
+/* Контрастная тема: жёлтый на чёрном */
+.root.theme-contrast {
+    -et-background: #000000;
+    -et-surface: #111111;
+    -et-text: #ffff00;
+    -et-muted: #ffffff;
+    -et-done: #c8c8c8;
+    -et-border: #ffffff;
+    -et-focus: #00ffff;
+    -et-selected: #003a5c;
+    -et-ok: #7CFF7C;
+    -et-error: #ff8a8a;
+}
+
+.root.size-normal { -fx-font-size: 18px; }
+.root.size-large  { -fx-font-size: 22px; }
+.root.size-huge   { -fx-font-size: 28px; }
+
+.screen {
     -fx-background-color: -et-background;
-    -fx-padding: 1em;
-    -fx-spacing: 0.8em;
+    -fx-padding: 1.6em 2em 1.2em 2em;
 }
 
 .label {
     -fx-text-fill: -et-text;
 }
 
-.task {
-    -fx-font-size: 2.4em;
-    -fx-font-family: "Monospaced";
-    -fx-padding: 0.2em 0.4em;
+.header {
+    -fx-spacing: 0.2em;
+    -fx-padding: 0 0 1em 0;
 }
 
-.hint {
+.crumb {
+    -fx-text-fill: -et-muted;
+    -fx-font-size: 0.85em;
+}
+
+.screen-title {
+    -fx-font-size: 1.7em;
+    -fx-font-weight: bold;
+}
+
+.content {
+    -fx-spacing: 0.7em;
+}
+
+.lead {
+    -fx-font-size: 1.05em;
+}
+
+.section {
+    -fx-font-weight: bold;
+    -fx-font-size: 1.1em;
+    -fx-padding: 0.4em 0 0 0;
+}
+
+.note, .hint {
     -fx-text-fill: -et-muted;
     -fx-font-size: 0.9em;
 }
 
-/* Смысл передаётся значком ✓ / ✗ и словами, цвет только дополняет */
+.hint {
+    -fx-padding: 1em 0 0 0;
+    -fx-border-color: -et-border transparent transparent transparent;
+    -fx-border-width: 1 0 0 0;
+}
+
+.field-label {
+    -fx-font-weight: bold;
+}
+
+.row, .columns, .metrics, .keys {
+    -fx-spacing: 0.8em;
+}
+
+.column {
+    -fx-spacing: 0.4em;
+}
+
+/* ---------- Списки («Элемент выбора») ---------- */
+.choice-list {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
+    -fx-border-color: transparent;
+}
+
+.choice-list .list-cell {
+    -fx-background-color: -et-surface;
+    -fx-text-fill: -et-text;
+    -fx-padding: 0.35em 0.8em;
+    -fx-border-color: -et-background;
+    -fx-border-width: 0 0 4 0;
+}
+
+/* Выбранный пункт: стрелка рамкой слева и фон; в фокусе — толстая рамка */
+.choice-list .list-cell:selected {
+    -fx-background-color: -et-selected;
+    -fx-font-weight: bold;
+}
+
+.choice-list:focused .list-cell:selected {
+    -fx-border-color: -et-focus;
+    -fx-border-width: 3;
+}
+
+.list-cell:empty {
+    -fx-background-color: transparent;
+}
+
+/* ---------- Поля и кнопки ---------- */
+.text-field {
+    -fx-background-color: -et-background;
+    -fx-text-fill: -et-text;
+    -fx-prompt-text-fill: -et-muted;
+    -fx-border-color: -et-border;
+    -fx-border-width: 2;
+    -fx-padding: 0.4em 0.6em;
+    -fx-max-width: 32em;
+}
+
+.button {
+    -fx-background-color: -et-surface;
+    -fx-text-fill: -et-text;
+    -fx-border-color: -et-border;
+    -fx-border-width: 2;
+    -fx-padding: 0.4em 1.2em;
+}
+
+.text-field:focused, .button:focused {
+    -fx-border-color: -et-focus;
+    -fx-border-width: 3;
+}
+
+/* ---------- Перед упражнением ---------- */
+.layout-badge {
+    -fx-border-color: -et-border;
+    -fx-border-width: 2;
+    -fx-padding: 0.3em 0.8em;
+    -fx-font-weight: bold;
+}
+
+.key {
+    -fx-min-width: 2.6em;
+    -fx-min-height: 2.6em;
+    -fx-alignment: center;
+    -fx-font-size: 1.4em;
+    -fx-background-color: -et-surface;
+    -fx-border-color: -et-border;
+    -fx-border-width: 1;
+}
+
+/* Новая клавиша — толстая рамка и подчёркивание, не только цвет */
+.key-new {
+    -fx-border-color: -et-focus;
+    -fx-border-width: 4;
+    -fx-underline: true;
+    -fx-font-weight: bold;
+}
+
+/* ---------- Упражнение ---------- */
+.task-box {
+    -fx-background-color: -et-surface;
+    -fx-padding: 1em 1.4em;
+    -fx-spacing: 0.4em;
+    -fx-border-color: transparent;
+    -fx-border-width: 3;
+}
+
+.task-box:focus-within {
+    -fx-border-color: -et-focus;
+}
+
+.task-prompt {
+    -fx-text-fill: -et-muted;
+}
+
+.task {
+    -fx-font-size: 2.6em;
+    -fx-font-family: "Consolas", "Monospaced";
+}
+
+.task-done {
+    -fx-text-fill: -et-done;
+}
+
+.task-current {
+    -fx-font-weight: bold;
+    -fx-underline: true;
+}
+
+.status {
+    -fx-font-size: 1.4em;
+    -fx-font-weight: bold;
+}
+
 .status-ok {
     -fx-text-fill: -et-ok;
 }
@@ -39,8 +223,42 @@
     -fx-text-fill: -et-error;
 }
 
-/* Фокус всегда виден рамкой, а не только цветом текста */
-.label:focused {
+/* ---------- Итоги ---------- */
+.metric {
+    -fx-background-color: -et-surface;
+    -fx-padding: 0.8em 1em;
+    -fx-spacing: 0.2em;
+    -fx-min-width: 11em;
+    -fx-pref-width: 13em;
+}
+
+.metric-name {
+    -fx-text-fill: -et-muted;
+}
+
+.metric-value {
+    -fx-font-size: 1.9em;
+    -fx-font-weight: bold;
+}
+
+.metric-note {
+    -fx-font-size: 0.85em;
+}
+
+/* ---------- Диалог подтверждения ---------- */
+.dialog-overlay {
+    -fx-background-color: rgba(0, 0, 0, 0.45);
+}
+
+.dialog {
+    -fx-background-color: -et-background;
     -fx-border-color: -et-focus;
-    -fx-border-width: 3px;
+    -fx-border-width: 3;
+    -fx-padding: 1.4em;
+    -fx-spacing: 1em;
+}
+
+.dialog-text {
+    -fx-font-size: 1.15em;
+    -fx-font-weight: bold;
 }

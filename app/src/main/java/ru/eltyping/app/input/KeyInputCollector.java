@@ -65,15 +65,36 @@ public final class KeyInputCollector {
      * чтобы, например, Tab не уводил фокус с задания.
      */
     public void attachTo(Scene scene) {
-        scene.addEventFilter(KeyEvent.KEY_PRESSED, e -> {
+        scene.addEventFilter(KeyEvent.ANY, this::handle);
+    }
+
+    /**
+     * Обработать одно событие клавиатуры. Нажатие и символ поглощаются, отпускание — нет.
+     * Так Navigator передаёт сюда события, только пока открыт экран упражнения.
+     */
+    public void handle(KeyEvent e) {
+        if (e.getEventType() == KeyEvent.KEY_PRESSED) {
             onPressed(e.getCode(), modifiersOf(e));
             e.consume();
-        });
-        scene.addEventFilter(KeyEvent.KEY_TYPED, e -> {
+        } else if (e.getEventType() == KeyEvent.KEY_TYPED) {
             onTyped(e.getCharacter());
             e.consume();
-        });
-        scene.addEventFilter(KeyEvent.KEY_RELEASED, e -> onReleased(e.getCode()));
+        } else if (e.getEventType() == KeyEvent.KEY_RELEASED) {
+            onReleased(e.getCode());
+        }
+    }
+
+    /** Забыть нажатие, которое ждёт символа: при смене экрана оно уже не нужно. */
+    public void reset() {
+        pending = null;
+    }
+
+    /**
+     * Нажатие без символа — для экранов, где ввода нет и нужно только узнать команду
+     * (F1, Alt+Home, Escape…). Символ там не важен, поэтому KEY_TYPED не ждём.
+     */
+    public static KeyInput withoutCharacter(KeyEvent e) {
+        return new KeyInput(e.getCode().name(), null, modifiersOf(e), isNumpad(e.getCode()), System.nanoTime());
     }
 
     void onPressed(KeyCode code, Set<Modifier> modifiers) {

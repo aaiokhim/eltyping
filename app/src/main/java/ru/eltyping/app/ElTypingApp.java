@@ -1,18 +1,26 @@
 package ru.eltyping.app;
 
-import java.util.Locale;
-import java.util.ResourceBundle;
-
 import javafx.application.Application;
-import javafx.application.Platform;
-import javafx.scene.Scene;
 import javafx.stage.Stage;
-
-import ru.eltyping.app.screen.ExerciseScreen;
+import ru.eltyping.app.nav.Navigator;
+import ru.eltyping.app.screen.LoginScreen;
+import ru.eltyping.app.settings.Settings;
 import ru.eltyping.app.speech.Announcer;
 import ru.eltyping.app.speech.ConsoleAnnouncer;
+import ru.eltyping.app.speech.SwitchableAnnouncer;
 import ru.eltyping.app.speech.TolkAnnouncer;
+import ru.eltyping.app.text.Texts;
+import ru.eltyping.core.result.InMemoryResultRepository;
+import ru.eltyping.core.settings.InMemorySettingsRepository;
+import ru.eltyping.core.stub.SampleCourses;
 
+/**
+ * ElTyping. Пока ядро держит данные в памяти (заглушки этапа 1): курсы — из SampleCourses,
+ * результаты и настройки сбрасываются при перезапуске.
+ *
+ * <p>Речь: с {@code -Deltyping.tolk=true} (на Windows ставится автоматически в gradlew :app:run)
+ * сообщения уходят через Tolk в скринридер, иначе печатаются в консоль.
+ */
 public class ElTypingApp extends Application {
 
     private TolkAnnouncer tolkAnnouncer;
@@ -23,41 +31,28 @@ public class ElTypingApp extends Application {
 
     @Override
     public void start(Stage stage) {
-        ResourceBundle text = ResourceBundle.getBundle(
-            "ru.eltyping.app.i18n.messages",
-            Locale.forLanguageTag("ru")
-        );
+        Settings settings = new Settings(new InMemorySettingsRepository());
+        Texts texts = Texts.load(settings::child);
 
-        Announcer announcer;
-
+        Announcer target;
         if (Boolean.getBoolean("eltyping.tolk")) {
             tolkAnnouncer = new TolkAnnouncer();
-            announcer = tolkAnnouncer;
+            target = tolkAnnouncer;
         } else {
-            announcer = new ConsoleAnnouncer();
+            target = new ConsoleAnnouncer();
         }
 
-        ExerciseScreen screen = new ExerciseScreen(
-            text,
-            announcer,
-            text.getString("prototype.task"),
-            Platform::exit
-        );
+        AppContext ctx = new AppContext(settings, texts, new SwitchableAnnouncer(target, settings::speechOn),
+            SampleCourses.repository(), new InMemoryResultRepository());
+        Navigator navigator = new Navigator(ctx, stage);
+        ctx.setNavigator(navigator);
 
-        Scene scene = new Scene(screen.root(), 900, 560);
-
-        scene.getStylesheets().add(
-            getClass().getResource("css/theme.css")
-                .toExternalForm()
-        );
-
-        screen.install(scene);
-
-        stage.setTitle(text.getString("app.title"));
-        stage.setScene(scene);
+        stage.setTitle(texts.get("app.title"));
+        stage.setScene(navigator.scene());
+        // На весь экран: при крупном тексте экранам нужно всё место
+        stage.setMaximized(true);
         stage.show();
-
-        screen.start();
+        navigator.replaceAll(new LoginScreen(ctx, false));
     }
 
     @Override
