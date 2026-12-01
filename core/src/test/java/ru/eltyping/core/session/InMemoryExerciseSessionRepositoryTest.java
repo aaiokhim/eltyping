@@ -2,6 +2,7 @@ package ru.eltyping.core.session;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import ru.eltyping.core.TestData;
 import ru.eltyping.core.model.ExerciseState;
 import ru.eltyping.core.model.ExerciseStatus;
 
@@ -64,8 +65,9 @@ class InMemoryExerciseSessionRepositoryTest {
             original.attemptId(),
             original.lessonId(),
             original.lessonVersion(),
-            5,
+            0, 1, "фыва олдж", 5, 5, 9,
             2,
+            0,
             ExerciseStatus.PAUSED
         );
 
@@ -108,14 +110,7 @@ class InMemoryExerciseSessionRepositoryTest {
 
     @Test
     void shouldRejectCompletedExercise() {
-        ExerciseState state = new ExerciseState(
-            UUID.randomUUID(),
-            "lesson-1",
-            1,
-            9,
-            2,
-            ExerciseStatus.COMPLETED
-        );
+        ExerciseState state = TestData.state(9, 2, ExerciseStatus.COMPLETED);
 
         assertThrows(
             IllegalArgumentException.class,
@@ -146,13 +141,6 @@ class InMemoryExerciseSessionRepositoryTest {
     }
 
     private ExerciseState createState() {
-        return new ExerciseState(
-            UUID.randomUUID(),
-            "lesson-1",
-            1,
-            0,
-            0,
-            ExerciseStatus.IN_PROGRESS
-        );
+        return TestData.state(0, 0, ExerciseStatus.IN_PROGRESS);
     }
 }

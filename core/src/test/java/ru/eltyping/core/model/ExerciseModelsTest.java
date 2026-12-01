@@ -1,175 +1,86 @@
 package ru.eltyping.core.model;
 
-import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
-import static org.junit.jupiter.api.Assertions.*;
+import org.junit.jupiter.api.Test;
+import ru.eltyping.core.TestData;
 
 class ExerciseModelsTest {
 
     @Test
     void shouldCreateExerciseState() {
-        UUID attemptId = UUID.randomUUID();
-
-        ExerciseState state = new ExerciseState(
-            attemptId,
-            "ru-home-row-01",
-            1,
-            3,
-            2,
-            ExerciseStatus.IN_PROGRESS
-        );
-
-        assertEquals(attemptId, state.attemptId());
-        assertEquals("ru-home-row-01", state.lessonId());
-        assertEquals(1, state.lessonVersion());
+        ExerciseState state = TestData.state(3, 2, ExerciseStatus.IN_PROGRESS);
         assertEquals(3, state.position());
         assertEquals(2, state.errorCount());
-        assertEquals(
-            ExerciseStatus.IN_PROGRESS,
-            state.status()
-        );
+        assertEquals("а", state.expectedCharacter());
+        assertEquals("а олдж", state.remainingInLine());
+    }
+
+    @Test
+    void shouldHaveNoExpectedCharacterAtEndOfLine() {
+        ExerciseState state = TestData.state(9, 0, ExerciseStatus.COMPLETED);
+        assertNull(state.expectedCharacter());
+        assertEquals(0, state.remainingInLineCount());
     }
 
     @Test
     void shouldRejectNegativePosition() {
-        assertThrows(
-            IllegalArgumentException.class,
-            () -> new ExerciseState(
-                UUID.randomUUID(),
-                "lesson-1",
-                1,
-                -1,
-                0,
-                ExerciseStatus.IN_PROGRESS
-            )
-        );
+        assertThrows(IllegalArgumentException.class, () -> TestData.state(-1, 0, ExerciseStatus.IN_PROGRESS));
+    }
+
+    @Test
+    void shouldRejectPositionPastLine() {
+        assertThrows(IllegalArgumentException.class, () -> TestData.state(10, 0, ExerciseStatus.IN_PROGRESS));
     }
 
     @Test
     void shouldRejectInvalidLessonVersion() {
-        assertThrows(
-            IllegalArgumentException.class,
-            () -> new ExerciseState(
-                UUID.randomUUID(),
-                "lesson-1",
-                0,
-                0,
-                0,
-                ExerciseStatus.IN_PROGRESS
-            )
-        );
+        assertThrows(IllegalArgumentException.class, () -> new ExerciseState(UUID.randomUUID(), "lesson-1", 0,
+            0, 1, "ф", 0, 0, 1, 0, 0, ExerciseStatus.IN_PROGRESS));
     }
 
     @Test
-    void shouldRepresentPausedExercise() {
-        ExerciseState state = new ExerciseState(
-            UUID.randomUUID(),
-            "lesson-1",
-            1,
-            4,
-            1,
-            ExerciseStatus.PAUSED
-        );
-
-        assertEquals(4, state.position());
-        assertEquals(1, state.errorCount());
-        assertEquals(ExerciseStatus.PAUSED, state.status());
+    void shouldRejectLineIndexOutsideLesson() {
+        assertThrows(IllegalArgumentException.class, () -> new ExerciseState(UUID.randomUUID(), "lesson-1", 1,
+            1, 1, "ф", 0, 0, 1, 0, 0, ExerciseStatus.IN_PROGRESS));
     }
 
     @Test
-    void shouldRepresentCorrectInput() {
-        ExerciseState state = createState();
-
-        InputResult result = new InputResult(
-            true,
-            "ф",
-            "ф",
-            state
-        );
-
-        assertTrue(result.correct());
-        assertEquals("ф", result.expectedCharacter());
-        assertEquals("ф", result.actualCharacter());
-        assertEquals(state, result.state());
+    void shouldRepresentInputResults() {
+        ExerciseState state = TestData.state(0, 0, ExerciseStatus.IN_PROGRESS);
+        assertTrue(new InputResult(InputOutcome.CORRECT, "ф", "ф", false, state).correct());
+        assertFalse(new InputResult(InputOutcome.WRONG_LAYOUT, "ф", "a", false, state).correct());
+        assertNull(new InputResult(InputOutcome.IGNORED, "ф", null, false, state).actualCharacter());
     }
 
     @Test
-    void shouldRepresentIncorrectInput() {
-        ExerciseState state = createState();
-
-        InputResult result = new InputResult(
-            false,
-            "ф",
-            "ы",
-            state
-        );
-
-        assertFalse(result.correct());
-        assertEquals("ф", result.expectedCharacter());
-        assertEquals("ы", result.actualCharacter());
+    void shouldCalculateResultMetrics() {
+        ExerciseResult result = TestData.result("lesson-1", 90, 10, 60_000, Instant.now());
+        assertEquals(0.9, result.accuracy(), 1e-9);
+        assertEquals(90.0, result.charactersPerMinute(), 1e-9);
+        assertEquals(18.0, result.wordsPerMinute(), 1e-9);
     }
 
     @Test
-    void shouldAllowInputWithoutCharacter() {
-        InputResult result = new InputResult(
-            false,
-            "ф",
-            null,
-            createState()
-        );
-
-        assertNull(result.actualCharacter());
-    }
-
-    @Test
-    void shouldCreateExerciseResult() {
-        UUID attemptId = UUID.randomUUID();
-        Instant completedAt = Instant.now();
-
-        ExerciseResult result = new ExerciseResult(
-            attemptId,
-            "lesson-1",
-            1,
-            8,
-            2,
-            15000,
-            completedAt
-        );
-
-        assertEquals(attemptId, result.attemptId());
-        assertEquals(8, result.correctCount());
-        assertEquals(2, result.errorCount());
-        assertEquals(15000, result.activeDurationMillis());
-        assertEquals(completedAt, result.completedAt());
+    void shouldTreatZeroDurationAsZeroSpeed() {
+        assertEquals(0.0, TestData.result("lesson-1", 0, 0, 0, Instant.now()).charactersPerMinute(), 1e-9);
     }
 
     @Test
     void shouldRejectNegativeDuration() {
-        assertThrows(
-            IllegalArgumentException.class,
-            () -> new ExerciseResult(
-                UUID.randomUUID(),
-                "lesson-1",
-                1,
-                8,
-                0,
-                -100,
-                Instant.now()
-            )
-        );
+        assertThrows(IllegalArgumentException.class,
+            () -> TestData.result("lesson-1", 8, 0, -100, Instant.now()));
     }
 
-    private ExerciseState createState() {
-        return new ExerciseState(
-            UUID.randomUUID(),
-            "lesson-1",
-            1,
-            0,
-            0,
-            ExerciseStatus.IN_PROGRESS
-        );
+    @Test
+    void shouldCopyKeystrokes() {
+        Keystroke k = new Keystroke("ф", "A", "ф", java.util.Set.of(), 0, true);
+        ExerciseResult result = new ExerciseResult(UUID.randomUUID(), "lesson-1", 1, "course-1", 1, 0, 10,
+            Instant.now(), List.of(k));
+        assertThrows(UnsupportedOperationException.class, () -> result.keystrokes().clear());
     }
 }

@@ -1,116 +1,64 @@
 package ru.eltyping.core.course;
 
-import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
 
-import java.util.ArrayList;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.*;
+import org.junit.jupiter.api.Test;
+import ru.eltyping.core.TestData;
 
 class InMemoryCourseRepositoryTest {
 
     @Test
-    void shouldFindLessonById() {
-        Lesson lesson = createLesson("lesson-1");
-
-        InMemoryCourseRepository repository =
-            new InMemoryCourseRepository(
-                List.of(lesson)
-            );
-
-        assertEquals(
-            lesson,
-            repository.findById("lesson-1")
-                .orElseThrow()
-        );
+    void shouldFindCoursesAndLessons() {
+        Lesson lesson = TestData.lesson("lesson-1", "course-1", 1, "фыва");
+        InMemoryCourseRepository repository = TestData.repository(lesson);
+        assertEquals(1, repository.findCourses().size());
+        assertEquals("course-1", repository.findCourseById("course-1").orElseThrow().id());
+        assertEquals(lesson, repository.findLessonById("lesson-1").orElseThrow());
     }
 
     @Test
-    void shouldReturnEmptyForUnknownLesson() {
-        InMemoryCourseRepository repository =
-            new InMemoryCourseRepository(List.of());
-
-        assertTrue(
-            repository.findById("unknown").isEmpty()
-        );
+    void shouldReturnEmptyForUnknownIds() {
+        InMemoryCourseRepository repository = TestData.repository();
+        assertTrue(repository.findLessonById("unknown").isEmpty());
+        assertTrue(repository.findCourseById("unknown").isEmpty());
+        assertTrue(repository.findLessons("unknown").isEmpty());
     }
 
     @Test
-    void shouldReturnAllLessonsInOrder() {
-        Lesson first = createLesson("lesson-1");
-        Lesson second = createLesson("lesson-2");
-
-        InMemoryCourseRepository repository =
-            new InMemoryCourseRepository(
-                List.of(first, second)
-            );
-
-        assertEquals(
-            List.of(first, second),
-            repository.findAll()
-        );
+    void shouldReturnLessonsOfCourseInOrder() {
+        Lesson second = TestData.lesson("lesson-2", "course-1", 2, "ва");
+        Lesson first = TestData.lesson("lesson-1", "course-1", 1, "фы");
+        InMemoryCourseRepository repository = TestData.repository(second, first);
+        assertEquals(List.of(first, second), repository.findLessons("course-1"));
     }
 
     @Test
     void shouldRejectDuplicateLessonIds() {
-        Lesson first = createLesson("lesson-1");
-        Lesson duplicate = createLesson("lesson-1");
-
-        assertThrows(
-            IllegalArgumentException.class,
-            () -> new InMemoryCourseRepository(
-                List.of(first, duplicate)
-            )
-        );
+        assertThrows(IllegalArgumentException.class, () -> TestData.repository(
+            TestData.lesson("lesson-1", "course-1", 1, "ф"),
+            TestData.lesson("lesson-1", "course-1", 2, "ы")));
     }
 
     @Test
-    void shouldReturnUnmodifiableList() {
-        InMemoryCourseRepository repository =
-            new InMemoryCourseRepository(
-                List.of(createLesson("lesson-1"))
-            );
-
-        List<Lesson> lessons = repository.findAll();
-
-        assertThrows(
-            UnsupportedOperationException.class,
-            () -> lessons.clear()
-        );
+    void shouldRejectDuplicateOrderInCourse() {
+        assertThrows(IllegalArgumentException.class, () -> TestData.repository(
+            TestData.lesson("lesson-1", "course-1", 1, "ф"),
+            TestData.lesson("lesson-2", "course-1", 1, "ы")));
     }
 
     @Test
-    void shouldSupportEmptyRepository() {
-        InMemoryCourseRepository repository =
-            new InMemoryCourseRepository(List.of());
-
-        assertTrue(repository.findAll().isEmpty());
+    void shouldRejectLessonOfUnknownCourse() {
+        assertThrows(IllegalArgumentException.class,
+            () -> TestData.repository(TestData.lesson("lesson-1", "missing", 1, "ф")));
     }
 
     @Test
-    void shouldNotChangeWhenSourceCollectionChanges() {
-        List<Lesson> initial = new ArrayList<>();
-        initial.add(createLesson("lesson-1"));
-
-        InMemoryCourseRepository repository =
-            new InMemoryCourseRepository(initial);
-
-        initial.add(createLesson("lesson-2"));
-
-        assertEquals(1, repository.findAll().size());
-    }
-
-    private Lesson createLesson(String id) {
-        return new Lesson(
-            id,
-            1,
-            "ru",
-            "typing",
-            new Lesson.Instructions(
-                "Инструкция для ребёнка",
-                "Инструкция для взрослого"
-            ),
-            "фыва"
-        );
+    void shouldReturnUnmodifiableLists() {
+        InMemoryCourseRepository repository = TestData.repository(TestData.lesson("lesson-1", "course-1", 1, "ф"));
+        List<Lesson> lessons = repository.findLessons("course-1");
+        assertThrows(UnsupportedOperationException.class, () -> lessons.clear());
+        assertThrows(UnsupportedOperationException.class, () -> repository.findCourses().clear());
     }
 }
