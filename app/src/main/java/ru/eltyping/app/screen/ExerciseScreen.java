@@ -1,144 +1,214 @@
 package ru.eltyping.app.screen;
 
-import java.text.MessageFormat;
 import java.util.List;
-import java.util.Objects;
-import java.util.ResourceBundle;
 
-import javafx.scene.Parent;
-import javafx.scene.Scene;
+import javafx.animation.Animation;
+import javafx.animation.KeyFrame;
+import javafx.animation.Timeline;
 import javafx.scene.control.Label;
+import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
-import ru.eltyping.app.input.KeyInputCollector;
-import ru.eltyping.app.prototype.PrototypeChecker;
-import ru.eltyping.app.speech.Announcer;
-import ru.eltyping.app.speech.SpokenChars;
+import javafx.util.Duration;
+import ru.eltyping.app.AppContext;
+import ru.eltyping.app.exercise.ExerciseController;
+import ru.eltyping.app.exercise.Feedback;
+import ru.eltyping.app.exercise.InstructionReader;
+import ru.eltyping.app.keys.Command;
+import ru.eltyping.app.nav.BaseScreen;
+import ru.eltyping.app.ui.Ui;
+import ru.eltyping.core.course.Lesson;
+import ru.eltyping.core.model.ExerciseResult;
+import ru.eltyping.core.model.ExerciseState;
 import ru.eltyping.core.model.KeyInput;
-import ru.eltyping.core.model.Modifier;
 
 /**
- * Экран упражнения для прототипа этапа 0: инструкция, задание, ответ на каждое нажатие.
+ * 7. Упражнение на {@code DefaultExerciseEngine}. Решения — в {@link ExerciseController},
+ * экран только рисует. Все нажатия без Alt, кроме Escape, — ввод: Tab и стрелки не уводят фокус.
  *
- * <p>Горячие клавиши: F1 или Ctrl+I — повторить инструкцию, Escape — выйти.
- * Ctrl+I — запасной вариант, потому что на ноутбуках F1 часто работает только с Fn.
+ * <p>Текущий символ показан в квадратных скобках, жирным и подчёркнутым, а не только цветом:
+ * «пара [р]ор». Пробел показан знаком «␣».
  */
-public final class ExerciseScreen {
+public final class ExerciseScreen extends BaseScreen {
 
     private static final List<String> STATUS_STYLES = List.of("status-ok", "status-error");
 
-    private final ResourceBundle text;
-    private final Announcer announcer;
-    private final SpokenChars spoken;
-    private final Runnable onExit;
-    private final PrototypeChecker checker;
+    private final ExerciseController controller;
+    private final Label prompt = Ui.label("", "task-prompt");
+    private final Label done = new Label();
+    private final Label current = new Label();
+    private final Label rest = new Label();
+    private final Label status = Ui.label("", "status");
+    private final Label progress = Ui.label("", "progress");
+    private final Timeline clock = new Timeline(new KeyFrame(Duration.seconds(1), e -> progress.setText(controllerProgress())));
+    private InstructionReader reader;
+    /** Экран показан после паузы или справки, а не впервые. */
+    private boolean resumed;
+    /** На паузе выбрали «Начать заново». */
+    private boolean restarted;
 
-    private final Label instruction = new Label();
-    private final Label task = new Label();
-    private final Label status = new Label();
-    private final Label hint = new Label();
-    private final VBox root;
+    public ExerciseScreen(AppContext ctx, Lesson lesson) {
+        super(ctx);
+        this.controller = new ExerciseController(ctx::newEngine, lesson, t, ctx.spoken());
+        setHint(t.get("exercise.hint"));
+        clock.setCycleCount(Animation.INDEFINITE);
 
-    public ExerciseScreen(ResourceBundle text, Announcer announcer, String taskText, Runnable onExit) {
-        this.text = Objects.requireNonNull(text);
-        this.announcer = Objects.requireNonNull(announcer);
-        this.onExit = Objects.requireNonNull(onExit);
-        this.spoken = new SpokenChars(text);
-        this.checker = new PrototypeChecker(taskText);
-
-        instruction.setText(text.getString("exercise.instruction"));
-        instruction.setWrapText(true);
-        instruction.getStyleClass().add("instruction");
-
-        task.getStyleClass().add("task");
-        task.setFocusTraversable(true);
-
-        status.getStyleClass().add("status");
-
-        hint.setText(text.getString("exercise.keys.hint"));
-        hint.setWrapText(true);
-        hint.getStyleClass().add("hint");
-
-        root = new VBox(instruction, task, status, hint);
-        root.getStyleClass().add("root-pane");
-
-        refreshTask();
+        done.getStyleClass().addAll("task", "task-done");
+        current.getStyleClass().addAll("task", "task-current");
+        rest.getStyleClass().addAll("task", "task-rest");
+        HBox line = new HBox(done, current, rest);
+        line.getStyleClass().add("task-line");
+        // Фокус стоит на подписи задания: скринридер читает её доступный текст
+        prompt.setFocusTraversable(true);
+        VBox task = new VBox(prompt, line);
+        task.getStyleClass().add("task-box");
+        content.getChildren().addAll(task, status, progress, Ui.label(t.get("exercise.legend"), "note"));
     }
 
-    public Parent root() {
-        return root;
+    public Lesson lesson() {
+        return controller.lesson();
     }
 
-    /** Подключить обработку клавиатуры к окну, в котором показан экран. */
-    public void install(Scene scene) {
-        new KeyInputCollector(this::onKey).attachTo(scene);
+    /** «Начать заново» на паузе: новая попытка того же урока. */
+    public void restart() {
+        controller.start();
+        restarted = true;
+        setStatus("", null);
     }
 
-    /** Вызвать после показа окна: ставит фокус на задание и отправляет инструкцию. */
-    public void start() {
-        task.requestFocus();
-        announceInstruction();
+    public ExerciseController controller() {
+        return controller;
     }
 
-    private void onKey(KeyInput in) {
-        if ("ESCAPE".equals(in.key())) {
-            onExit.run();
-            return;
+    @Override
+    public void onShow() {
+        if (!controller.started()) {
+            controller.start();
+            resumed = false;
+        } else if (restarted) {
+            restarted = false;
+            resumed = false;
+        } else {
+            controller.resume();
+            resumed = true;
         }
-        if ("F1".equals(in.key()) || ("I".equals(in.key()) && in.has(Modifier.CTRL))) {
-            announceInstruction();
-            return;
-        }
-
-        String expected = checker.expected();
-        switch (checker.check(in)) {
-            case CORRECT -> {
-                showStatus(text.getString("exercise.status.ok"), "status-ok");
-                announcer.announce(spoken.spoken(checker.expected()), true);
-            }
-            case WRONG -> {
-                String need = spoken.spoken(expected);
-                showStatus(MessageFormat.format(text.getString("exercise.status.error"), need), "status-error");
-                announcer.announce(MessageFormat.format(text.getString("exercise.wrong"), need), true);
-            }
-            case FINISHED -> {
-                showStatus(text.getString("exercise.status.finished"), "status-ok");
-                announcer.announce(text.getString("exercise.finished"), true);
-            }
-            case IGNORED -> {
-                // Клавиша без символа или задание уже выполнено — ничего не делаем
-            }
-        }
-        refreshTask();
+        reader = new InstructionReader(lesson().instructions().forChild(ctx.settings().child()), t);
+        refresh();
+        clock.play();
     }
 
-    private void announceInstruction() {
-        String what = checker.isFinished()
-                ? text.getString("exercise.finished")
-                : MessageFormat.format(text.getString("exercise.task"), spoken.spokenSequence(checker.remaining()));
-        announcer.announce(text.getString("exercise.instruction") + " " + what, false);
+    @Override
+    public void onHide() {
+        clock.stop();
+        controller.pause();
     }
 
-    /**
-     * Текущий символ показан в квадратных скобках, а не только цветом:
-     * «фы[в]а олдж». Пробел показан знаком «␣», чтобы его было видно.
-     */
-    private void refreshTask() {
-        if (checker.isFinished()) {
-            task.setText(checker.done());
-            task.setAccessibleText(text.getString("exercise.finished"));
-            return;
+    @Override
+    public void focus() {
+        prompt.requestFocus();
+    }
+
+    @Override
+    public String opening() {
+        return resumed ? controller.remainingSpeech() : controller.openingSpeech();
+    }
+
+    @Override
+    public String fullText() {
+        return controller.fullSpeech(ctx.settings().child());
+    }
+
+    @Override
+    public InstructionReader instruction() {
+        return reader;
+    }
+
+    @Override
+    public boolean capturesTyping() {
+        return true;
+    }
+
+    @Override
+    public void onTyping(KeyInput in) {
+        Feedback f = controller.onInput(in);
+        switch (f.kind()) {
+            case NONE -> {
+                return;
+            }
+            case OK -> setStatus(f.status(), "status-ok");
+            case ERROR -> setStatus(f.status(), "status-error");
+            case COMPLETED -> {
+                finish();
+                return;
+            }
         }
-        String current = checker.expected();
-        String rest = checker.remaining().substring(current.length());
-        String shown = " ".equals(current) ? "␣" : current;
-        task.setText(checker.done() + "[" + shown + "]" + rest);
-        task.setAccessibleText(MessageFormat.format(text.getString("exercise.task"),
-                spoken.spokenSequence(checker.remaining())));
+        refresh();
+        if (f.speech() != null) {
+            nav().announce(f.speech(), true);
+        }
     }
 
-    private void showStatus(String message, String styleClass) {
-        status.setText(message);
+    @Override
+    public boolean onCommand(Command command) {
+        switch (command) {
+            case BACK -> {
+                nav().open(new PauseScreen(ctx, this));
+                return true;
+            }
+            case REMAINING -> {
+                nav().announce(controller.remainingSpeech(), true);
+                return true;
+            }
+            default -> {
+                return false;
+            }
+        }
+    }
+
+    @Override
+    public String leaveWarning(Command command) {
+        if (controller.completed()) {
+            return null;
+        }
+        return command == Command.CLOSE ? t.get("exercise.confirmClose") : t.get("exercise.confirmHome");
+    }
+
+    private void finish() {
+        clock.stop();
+        ExerciseResult result = controller.result().orElseThrow();
+        ctx.results().save(result);
+        nav().replaceAll(new MainMenuScreen(ctx), new CourseScreen(ctx, result.courseId()),
+            new ExerciseResultScreen(ctx, result, true));
+    }
+
+    private void refresh() {
+        ExerciseState s = controller.state();
+        setHeader(controller.header(), t.get("exercise.title"));
+        String line = s.currentLine();
+        int pos = s.positionInLine();
+        done.setText(line.substring(0, pos));
+        if (pos < line.length()) {
+            String ch = line.substring(pos, pos + 1);
+            current.setText("[" + (" ".equals(ch) ? "␣" : ch) + "]");
+            rest.setText(line.substring(pos + 1));
+        } else {
+            current.setText("");
+            rest.setText("");
+        }
+        prompt.setText(t.get("exercise.prompt"));
+        prompt.setAccessibleText(t.get("exercise.task.accessible", s.lineIndex() + 1, s.lineCount(),
+            lesson().type().readByLetters() ? ctx.spoken().spokenSequence(s.remainingInLine()) : s.remainingInLine()));
+        progress.setText(controllerProgress());
+    }
+
+    private String controllerProgress() {
+        return controller.started() ? controller.progress() : "";
+    }
+
+    private void setStatus(String text, String style) {
+        status.setText(text);
         status.getStyleClass().removeAll(STATUS_STYLES);
-        status.getStyleClass().add(styleClass);
+        if (style != null) {
+            status.getStyleClass().add(style);
+        }
     }
 }

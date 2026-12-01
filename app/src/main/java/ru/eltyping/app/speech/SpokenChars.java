@@ -1,33 +1,42 @@
 package ru.eltyping.app.speech;
 
-import java.text.MessageFormat;
-import java.util.ResourceBundle;
+import java.util.Map;
 import java.util.StringJoiner;
+
+import ru.eltyping.app.text.Texts;
 
 /** Превращает символы в слова для озвучки: « » → «пробел», «Ф» → «заглавная ф». */
 public final class SpokenChars {
 
-    private final ResourceBundle text;
+    private static final Map<String, String> NAMES = Map.ofEntries(
+        Map.entry(" ", "char.space"),
+        Map.entry(".", "char.dot"),
+        Map.entry(",", "char.comma"),
+        Map.entry("!", "char.exclamation"),
+        Map.entry("?", "char.question"),
+        Map.entry("-", "char.dash"),
+        Map.entry(":", "char.colon"),
+        Map.entry(";", "char.semicolon"),
+        Map.entry("\"", "char.quote"),
+        Map.entry("'", "char.apostrophe"),
+        Map.entry("(", "char.parenOpen"),
+        Map.entry(")", "char.parenClose"));
 
-    public SpokenChars(ResourceBundle text) {
+    private final Texts text;
+
+    public SpokenChars(Texts text) {
         this.text = text;
     }
 
     /** Один символ. */
     public String spoken(String ch) {
-        switch (ch) {
-            case " ":
-                return text.getString("char.space");
-            case ".":
-                return text.getString("char.dot");
-            case ",":
-                return text.getString("char.comma");
-            default:
-                break;
+        String key = NAMES.get(ch);
+        if (key != null) {
+            return text.get(key);
         }
         int cp = ch.codePointAt(0);
         if (Character.isLetter(cp) && Character.isUpperCase(cp)) {
-            return MessageFormat.format(text.getString("char.capital"), ch.toLowerCase());
+            return text.get("char.capital", ch.toLowerCase(Texts.LOCALE));
         }
         return ch;
     }
