@@ -82,7 +82,7 @@ public final class ExerciseResultScreen extends BaseScreen {
                     () -> nav().replaceTop(new BeforeExerciseScreen(ctx, next)))));
             }
         }
-        items.add(new Choice(t.get("result.repeat"), () -> nav().replaceTop(new ExerciseScreen(ctx, lesson))));
+        items.add(new Choice(t.get("result.repeat"), () -> nav().replaceTop(new BeforeExerciseScreen(ctx, lesson))));
         items.add(new Choice(t.get("result.menu"), () -> nav().home()));
         actions.setItems(items);
     }
